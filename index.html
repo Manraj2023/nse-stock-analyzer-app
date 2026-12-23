@@ -459,6 +459,46 @@ loadAll();
 $('heatMetric').value='price';window.addEventListener('resize',()=>{if(chartObjects.length){const ids=['priceChart','volumeChart','deliveryChart','rsiChart'];chartObjects.forEach((c,i)=>{const el=$(ids[i]);if(el)try{c.applyOptions({width:el.clientWidth})}catch(e){}})}});
 </script>
 <script>
+/* V34.16 — free chart interaction and autoscale controls */
+(()=>{
+  const ids=['priceChart','volumeChart','deliveryChart','rsiChart'];
+  const chartEl=ids.map(id=>document.getElementById(id));
+  const price=(enabled)=>{
+    const c=chartObjects && chartObjects[0];
+    if(!c) return;
+    try{c.priceScale('right').applyOptions({autoScale:enabled});}catch(e){}
+  };
+  const free=()=>{
+    (chartObjects||[]).forEach(c=>{
+      try{c.timeScale().applyOptions({fixLeftEdge:false,fixRightEdge:false});}catch(e){}
+    });
+  };
+  resizeAllCharts=()=>{
+    (chartObjects||[]).forEach((c,i)=>{
+      const el=chartEl[i];
+      if(!el) return;
+      const w=Math.floor(el.getBoundingClientRect().width||el.clientWidth||0);
+      if(w>0) try{c.applyOptions({width:w});}catch(e){}
+    });
+  };
+  chartEl.forEach((el,i)=>{
+    if(!el || el.dataset.freeChartEvents==='1') return;
+    el.dataset.freeChartEvents='1';
+    ['pointerdown','touchstart','wheel'].forEach(type=>{
+      el.addEventListener(type,()=>{
+        free();
+        if(i===0) price(false);
+      },{capture:true,passive:true});
+    });
+  });
+  document.querySelectorAll('.range').forEach(button=>{
+    if(button.dataset.freeChartRange==='1') return;
+    button.dataset.freeChartRange='1';
+    button.addEventListener('click',()=>price(true));
+  });
+})();
+</script>
+<script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('PWA service worker:', err)));
 }
