@@ -110,6 +110,132 @@ html,body{max-width:100%;overflow-x:hidden}
 }
 /* Keep horizontal gestures inside tables/nav, never move the whole document */
 
+
+/* V34.12.1 — responsive phone/tablet layout and contained horizontal gestures */
+@media (max-width: 1024px) {
+  html, body {
+    width:100%;
+    max-width:100%;
+    overflow-x:hidden !important;
+    overscroll-behavior-x:none;
+  }
+  body {
+    min-width:0 !important;
+    touch-action:pan-y pinch-zoom;
+  }
+  header {
+    position:relative !important;
+    top:auto !important;
+    width:100%;
+    min-width:0;
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:stretch !important;
+    gap:10px !important;
+    padding:12px !important;
+  }
+  .brand { min-width:0; width:100%; align-items:flex-start; }
+  .brand > div:last-child { min-width:0; }
+  .brand h1 { white-space:normal; overflow-wrap:anywhere; font-size:clamp(15px,3.5vw,20px) !important; line-height:1.25; }
+  .brand small { display:block; white-space:normal; overflow-wrap:anywhere; }
+  .connection { width:100%; min-width:0; display:flex; flex-wrap:wrap; align-items:center; }
+  .connection input { min-width:0; max-width:100%; flex:1 1 180px; }
+  .shell {
+    display:flex !important;
+    flex-direction:column !important;
+    width:100% !important;
+    max-width:100% !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    overflow:visible !important;
+  }
+  .shell > aside {
+    position:sticky !important;
+    top:0 !important;
+    z-index:25 !important;
+    display:flex !important;
+    flex-direction:row !important;
+    flex-wrap:nowrap !important;
+    align-items:center;
+    gap:6px !important;
+    width:100% !important;
+    max-width:100% !important;
+    height:auto !important;
+    max-height:62px !important;
+    min-height:54px;
+    padding:7px 8px !important;
+    overflow-x:auto !important;
+    overflow-y:hidden !important;
+    white-space:nowrap;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;
+    touch-action:pan-x pinch-zoom;
+    scrollbar-width:none;
+    border-right:0 !important;
+    border-bottom:1px solid var(--line);
+  }
+  .shell > aside::-webkit-scrollbar { display:none; }
+  .shell > aside .navlabel { display:none !important; }
+  .shell > aside .nav {
+    display:inline-flex !important;
+    flex:0 0 auto !important;
+    width:auto !important;
+    max-width:none !important;
+    min-height:40px;
+    margin:0 !important;
+    padding:8px 11px !important;
+    white-space:nowrap;
+    font-size:12px;
+    touch-action:pan-x;
+  }
+  .shell > aside .nav .ico { display:inline-block !important; width:auto; }
+  .shell > main {
+    display:block !important;
+    width:100% !important;
+    max-width:100% !important;
+    min-width:0 !important;
+    margin:0 !important;
+    padding:12px !important;
+    overflow-x:hidden !important;
+  }
+  .page { width:100%; max-width:100%; min-width:0; }
+  .head { align-items:flex-start; }
+  .datebar, .toolbar { max-width:100%; }
+  .datebar > *, .toolbar > * { min-width:0; max-width:100%; }
+  .grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .split { grid-template-columns:minmax(0,1fr) !important; }
+  .triple, .stagegrid { grid-template-columns:minmax(0,1fr) !important; }
+  .detail { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .tablewrap, .scanner-table-wrap, .delivery-top-wrap {
+    display:block;
+    width:100% !important;
+    max-width:100% !important;
+    overflow-x:auto !important;
+    overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;
+    touch-action:pan-x pan-y pinch-zoom;
+  }
+  .tablewrap table { min-width:920px; }
+  .scanner-table-wrap table { min-width:1450px; }
+  .chart { width:100% !important; max-width:100%; }
+}
+@media (max-width:600px) {
+  header { padding:10px !important; }
+  .brand .mark { flex:0 0 34px; }
+  .connection .tiny { font-size:10px; }
+  .shell > aside { min-height:50px; max-height:56px !important; }
+  .shell > aside .nav { font-size:11px; padding:7px 9px !important; }
+  .shell > main { padding:9px !important; }
+  .grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:8px; }
+  .card { padding:10px; }
+  .metric { font-size:22px; }
+  .datebar { gap:6px; }
+  .datebar input { width:145px; }
+  .head h2 { font-size:16px !important; }
+  .feedgrid { grid-template-columns:minmax(0,1fr) !important; }
+}
+
 </style>
 <meta name="theme-color" content="#101827">
 <meta name="mobile-web-app-capable" content="yes">
