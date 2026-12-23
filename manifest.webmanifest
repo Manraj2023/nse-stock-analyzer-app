@@ -1,0 +1,25 @@
+{
+  "id": "/nse-stock-analyzer-app/",
+  "name": "NSE Stock Analyzer Mobile PRO",
+  "short_name": "NSE Analyzer",
+  "description": "NSE Stock Analyzer Mobile PRO",
+  "lang": "en",
+  "start_url": "/nse-stock-analyzer-app/?source=pwa",
+  "scope": "/nse-stock-analyzer-app/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#080f19",
+  "theme_color": "#101a29",
+  "icons": [
+    {
+      "src": "./icons/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
