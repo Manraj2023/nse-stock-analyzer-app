@@ -236,6 +236,61 @@ html,body{max-width:100%;overflow-x:hidden}
   .feedgrid { grid-template-columns:minmax(0,1fr) !important; }
 }
 
+
+/* V34.12.2 — installed Android PWA must use the same compact layout as Chrome mobile */
+@media (display-mode:standalone) and (pointer:coarse),
+       (display-mode:fullscreen) and (pointer:coarse) {
+  html,body {
+    width:100% !important; max-width:100% !important; min-width:0 !important;
+    overflow-x:hidden !important; overscroll-behavior-x:none !important;
+  }
+  body { font-size:14px !important; touch-action:pan-y pinch-zoom !important; }
+  header {
+    position:sticky !important; top:0 !important; z-index:40 !important;
+    display:flex !important; flex-direction:column !important; align-items:stretch !important;
+    width:100% !important; min-width:0 !important; padding:9px 10px !important;
+  }
+  .brand { width:100% !important; min-width:0 !important; }
+  .brand h1 { font-size:clamp(15px,4vw,19px) !important; white-space:normal !important; }
+  .connection { width:100% !important; min-width:0 !important; flex-wrap:wrap !important; }
+  .shell {
+    display:block !important; width:100% !important; max-width:100% !important;
+    min-width:0 !important; min-height:0 !important; overflow:visible !important;
+  }
+  .shell > aside {
+    position:sticky !important; top:0 !important; z-index:35 !important;
+    display:flex !important; flex-direction:row !important; flex-wrap:nowrap !important;
+    width:100% !important; max-width:100% !important; height:auto !important;
+    max-height:58px !important; min-height:52px !important; overflow-x:auto !important;
+    overflow-y:hidden !important; white-space:nowrap !important;
+    -webkit-overflow-scrolling:touch !important; overscroll-behavior-x:contain !important;
+    touch-action:pan-x !important; scrollbar-width:none !important;
+  }
+  .shell > aside::-webkit-scrollbar { display:none !important; }
+  .shell > aside .navlabel { display:none !important; }
+  .shell > aside .nav {
+    display:inline-flex !important; flex:0 0 auto !important; width:auto !important;
+    white-space:nowrap !important; font-size:11px !important; padding:8px 10px !important;
+  }
+  .shell > aside .nav .ico { display:none !important; }
+  .shell > main {
+    display:block !important; width:100% !important; max-width:100% !important;
+    min-width:0 !important; margin:0 !important; padding:9px !important;
+    overflow-x:hidden !important;
+  }
+  .page { width:100% !important; max-width:100% !important; min-width:0 !important; }
+  .grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .split,.triple,.stagegrid { grid-template-columns:minmax(0,1fr) !important; }
+  .tablewrap,.scanner-table-wrap,.delivery-top-wrap {
+    max-width:100% !important; overflow-x:auto !important; overflow-y:hidden !important;
+    -webkit-overflow-scrolling:touch !important; overscroll-behavior-x:contain !important;
+    touch-action:pan-x pan-y pinch-zoom !important;
+  }
+  .tablewrap table { min-width:920px !important; }
+  .scanner-table-wrap table { min-width:1450px !important; }
+  .chart { width:100% !important; max-width:100% !important; }
+}
+
 </style>
 <meta name="theme-color" content="#101827">
 <meta name="mobile-web-app-capable" content="yes">
