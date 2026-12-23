@@ -311,6 +311,10 @@ body.light .pill{color:#42556b;border-color:var(--line)}body.light .feeditem{bor
 #priceChart>*,#volumeChart>*,#deliveryChart>*,#rsiChart>*{max-width:100%!important;}
 #priceChart canvas,#volumeChart canvas,#deliveryChart canvas,#rsiChart canvas{display:block!important;}
 @media(max-width:760px){.chart-controls,.chart-controls .toolbar,.checks{max-width:100%;}.chart{width:100%!important;min-width:0!important;margin-left:0!important;margin-right:0!important}.triple{grid-template-columns:minmax(0,1fr)!important}.triple>.card{width:100%;min-width:0!important;}}
+
+/* V34.15 — chart library left-gap CSS fix */
+.chart table{min-width:0!important;width:auto!important;border-collapse:collapse}
+.chart tr,.chart td{padding:0!important;border:0!important;background-clip:padding-box}
 </style>
 <meta name="theme-color" content="#101827">
 <meta name="mobile-web-app-capable" content="yes">
