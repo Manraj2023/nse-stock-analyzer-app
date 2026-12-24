@@ -60,7 +60,7 @@ function runBacktest(){
    const signalDate=String(a[i].trade_date),priority=f.quiet||f.early?'A':(f.s1&&f.s2?'B':(f.s1?'C':''));
    const freshPriority=priority&&priority!==prevPriority;prevPriority=priority;
    if(!recent.has(signalDate)||!freshPriority)continue;
-   const entryRow=a[i+1],exitRow=a[i+1+horizon],entry=num(entryRow?.open_price),exit=num(exitRow?.close_price);
+   const entryRow=a[i+1],exitRow=a[i+horizon],entry=num(entryRow?.open_price),exit=num(exitRow?.close_price);
    if(entry===null||entry<=0||exit===null||exit<=0){skipped++;continue}
    const ret=(exit/entry-1)*100;
    if(!Number.isFinite(ret)||Math.abs(ret)>60){skipped++;continue}
@@ -68,10 +68,10 @@ function runBacktest(){
    groups[priority].push(trade);if(!daily.has(signalDate))daily.set(signalDate,[]);daily.get(signalDate).push(trade);
   }
  }
- for(const [sym,a] of bySymbol){for(let i=20;i<a.length;i++){const d=String(a[i].trade_date);if(!recent.has(d))continue;const en=num(a[i+1]?.open_price),ex=num(a[i+1+horizon]?.close_price);if(en&&ex){if(!market.has(d))market.set(d,[]);market.get(d).push((ex/en-1)*100)}}}
+ for(const [sym,a] of bySymbol){for(let i=20;i<a.length;i++){const d=String(a[i].trade_date);if(!recent.has(d))continue;const en=num(a[i+1]?.open_price),ex=num(a[i+horizon]?.close_price);if(en&&ex){if(!market.has(d))market.set(d,[]);market.get(d).push((ex/en-1)*100)}}}
  const stats=arr=>{const vals=arr.map(x=>x.ret),avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,sorted=[...vals].sort((a,b)=>a-b),med=sorted.length?(sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2):null;return {n:vals.length,win:vals.length?100*vals.filter(v=>v>0).length/vals.length:null,avg,med}};
  let html='';for(const p of ['A','B','C']){const s=stats(groups[p]),benchVals=[];groups[p].forEach(t=>{const b=market.get(t.date)||[];if(b.length){const z=[...b].sort((x,y)=>x-y),m=z.length%2?z[(z.length-1)/2]:(z[z.length/2-1]+z[z.length/2])/2;benchVals.push(t.ret-m)}});const excess=benchVals.length?benchVals.reduce((a,b)=>a+b,0)/benchVals.length:null;html+='<tr><td><b>Priority '+p+'</b></td><td>'+s.n+'</td><td>'+(s.win===null?'—':s.win.toFixed(1)+'%')+'</td><td>'+(s.avg===null?'—':fmt(s.avg)+'%')+'</td><td>'+(s.med===null?'—':fmt(s.med)+'%')+'</td><td>'+(excess===null?'—':fmt(excess)+'%')+'</td></tr>'}
- $('btRows').innerHTML=html||'<tr><td colspan="6" class="empty">आखिरी 10 तारीख़ों में कोई eligible signal नहीं मिला।</td></tr>';
+ $('btRows').innerHTML=html||'<tr><td colspan="6" class="empty">चुनी गई अवधि में कोई eligible signal नहीं मिला।</td></tr>';
  let dh='';for(const d of [...daily.keys()].sort()){const trades=daily.get(d);for(const p of ['A','B','C']){const arr=trades.filter(t=>t.priority===p);if(!arr.length)continue;const s=stats(arr),bench=market.get(d)||[],sorted=[...bench].sort((a,b)=>a-b),m=sorted.length?(sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2):null;dh+='<tr><td>'+d+'</td><td>'+p+'</td><td>'+s.n+'</td><td>'+s.win.toFixed(1)+'%</td><td>'+fmt(s.avg)+'%</td><td>'+(m===null?'—':fmt(s.avg-m)+'%')+'</td></tr>'}}
  $('btDailyRows').innerHTML=dh||'<tr><td colspan="6" class="empty">कोई completed trade नहीं।</td></tr>';
  $('btTradeRows').innerHTML=allTrades.length?allTrades.sort((a,b)=>b.date.localeCompare(a.date)||a.symbol.localeCompare(b.symbol)).map(t=>'<tr><td><a class="symbol" href="stock-chart.html?symbol='+encodeURIComponent(t.symbol)+'&buy='+encodeURIComponent(t.entryDate)+'&sell='+encodeURIComponent(t.exitDate)+'&entry='+t.entry+'&exit='+t.exit+'&ret='+t.ret.toFixed(2)+'">चार्ट देखें ↗</a></td><td>'+t.date+'</td><td>'+t.priority+'</td><td>'+t.entryDate+' / ₹'+fmt(t.entry)+'</td><td>'+t.exitDate+' / ₹'+fmt(t.exit)+'</td><td class="'+(t.ret>=0?'green':'red')+'">'+fmt(t.ret)+'%</td><td>'+t.horizon+' session(s)</td></tr>').join(''):'<tr><td colspan="7" class="empty">कोई completed trade नहीं।</td></tr>';
