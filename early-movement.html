@@ -54,12 +54,12 @@ function runBacktest(){
  const horizon=Number($('btHorizon').value),dates=[...new Set(allDaily.map(r=>String(r.trade_date)).filter(Boolean))].sort(),recent=new Set(dates.slice(-10));
  const groups={A:[],B:[],C:[]},daily=new Map(),market=new Map();let skipped=0;
  for(const [sym,a] of bySymbol){
-  let prevFlags=[false,false,false,false];
+  let prevFlags=[false,false,false,false],prevPriority='';
   for(let i=20;i<a.length;i++){
    const f=calcFlags(a,i),flags=[f.s1,f.s2,f.s3,f.quiet],fresh=flags.map((v,k)=>v&&!prevFlags[k]);prevFlags=flags;
-   const signalDate=String(a[i].trade_date);if(!recent.has(signalDate))continue;
-   const priority=f.quiet||f.early?'A':(f.s1&&f.s2?'B':(f.s1?'C':''));
-   if(!priority)continue;
+   const signalDate=String(a[i].trade_date),priority=f.quiet||f.early?'A':(f.s1&&f.s2?'B':(f.s1?'C':''));
+   const freshPriority=priority&&priority!==prevPriority;prevPriority=priority;
+   if(!recent.has(signalDate)||!freshPriority)continue;
    const entry=num(a[i+1]?.open_price),exit=num(a[i+1+horizon]?.close_price);
    if(entry===null||entry<=0||exit===null||exit<=0){skipped++;continue}
    const ret=(exit/entry-1)*100;
