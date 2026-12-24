@@ -70,7 +70,7 @@ function render(){
  }
  // Backtest trade markers: entry is plotted on the actual next-session Open candle; exit on the selected holding-period Close candle.
  const markerList=[];
- const asBusinessDay=v=>{const m=String(v||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);return m?{year:Number(m[1]),month:Number(m[2]),day:Number(m[3])}:null};
+ const asBusinessDay=v=>date(v);
  if(btBuy&&btSell&&mainSeries){
   const buyRow=rows.find(r=>String(r.trade_date)===btBuy),sellRow=rows.find(r=>String(r.trade_date)===btSell);
   if(buyRow)markerList.push({time:asBusinessDay(btBuy),position:'belowBar',color:'#29d19a',shape:'arrowUp',text:'BUY ₹'+fmt(btEntry??num(buyRow.open_price))});
