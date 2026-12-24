@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Advanced Stock Chart · EMS</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#08111d;--panel:#111e2d;--line:#293b50;--muted:#9aabc0;--txt:#edf3fb;--green:#29d19a;--red:#ff7885;--amber:#efbd55;--blue:#7bbaff;--purple:#c79aff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 Inter,system-ui,"Noto Sans Devanagari",Arial}
+header{padding:14px 18px;background:#101b29;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+main{max-width:1600px;margin:auto;padding:16px}.brand{font-weight:850;font-size:18px}.sub,.muted,.small{color:var(--muted)}.toolbar,.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select{background:#0a1725;color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:9px 11px;min-height:40px}button{cursor:pointer;font-weight:700}.primary{background:var(--amber);color:#1c170b;border-color:var(--amber)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px;min-width:0;margin-bottom:12px}.stats{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:12px}.controls{margin:12px 0}.controls label{display:inline-flex;gap:6px;align-items:center;color:var(--muted);font-size:12px}.controls input{accent-color:var(--amber)}
+.chart{height:430px;width:100%;min-width:0}.smallchart{height:190px;width:100%;min-width:0}.twocol{display:grid;grid-template-columns:1fr 1fr;gap:12px}.chartcard b{display:block;margin-bottom:5px}.notice{padding:11px 13px;border-left:3px solid var(--amber);background:#1a2634;color:#d5c69f;border-radius:5px;margin:12px 0}.empty{padding:25px;text-align:center;color:var(--muted)}#status{font-size:12px;color:var(--muted)}
+@media(max-width:800px){main{padding:10px}.twocol{grid-template-columns:1fr}.chart{height:350px}header{position:static}}
+</style></head><body>
+<header><div><div class="brand">⚡ ADVANCED STOCK CHART <span style="color:var(--amber)">EMS</span></div><div class="sub">Free chart library · Synchronized technical analysis</div></div><div class="toolbar"><button id="backBtn">← Back to Scanner</button><button class="primary" id="loadBtn">Load / Refresh Verified Data</button><span id="status">डेटा लोड नहीं हुआ</span></div></header>
+<main>
+<div class="card"><div class="toolbar"><div><div class="small">SELECTED STOCK</div><div id="symbolTitle" style="font-size:25px;font-weight:900">—</div></div></div>
+<div class="stats" id="stats">Verified EOD data लोड होने की प्रतीक्षा है।</div>
+<div class="controls">
+<label>Chart Type <select id="chartType"><option value="candle">Candlestick</option><option value="line">Line</option></select></label>
+<label><input type="checkbox" id="sma20" checked> SMA 20</label><label><input type="checkbox" id="sma50" checked> SMA 50</label><label><input type="checkbox" id="sma200"> SMA 200</label>
+<label>Range <select id="chartRange"><option value="5">5 Sessions</option><option value="7" selected>7 Sessions</option><option value="15">15 Sessions</option><option value="30">30 Sessions</option><option value="90">3 Months</option><option value="180">6 Months</option><option value="all">All</option></select></label>
+</div>
+<div id="priceChart" class="chart"></div>
+<div class="small" id="priceLegend">Candlestick / Line · SMA overlays</div>
+</div>
+<div class="twocol">
+<div class="card chartcard"><b>Trading Volume</b><div id="volumeChart" class="smallchart"></div></div>
+<div class="card chartcard"><b>Delivery Quantity</b><div id="deliveryChart" class="smallchart"></div></div>
+<div class="card chartcard"><b>RSI 14</b><div id="rsiChart" class="smallchart"></div></div>
+<div class="card chartcard"><b>MACD</b><div id="macdChart" class="smallchart"></div></div>
+</div>
+<div class="notice" id="chartInfo">सभी चार्ट एक ही trading-date scale पर synchronized हैं। किसी एक चार्ट को zoom या scroll करने पर बाकी चार्ट भी उसी तारीख़ के अनुसार साथ चलेंगे।</div>
+</main>
+<script>
+'use strict';
+const REPO='https://raw.githubusercontent.com/Manraj2023/nse-stock-analyzer-data/main/';
+const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+const symbol=(params.get('symbol')||'').trim().toUpperCase();
+let allDaily=[],indicators=new Map(),bySymbol=new Map(),chartObjects=[];
+const num=v=>v===null||v===undefined||v===''||!Number.isFinite(Number(v))?null:Number(v);
+const fmt=(v,d=2)=>v===null||v===undefined?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigits:d});
+function rowsOf(x){if(Array.isArray(x))return x;if(Array.isArray(x?.rows))return x.rows;if(Array.isArray(x?.data))return x.data;if(Array.isArray(x?.results))return x.results;return []}
+async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status+' · '+url);return r.json()}
+async function gzipJSON(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status+' · '+url);const buf=await r.arrayBuffer();if(!('DecompressionStream'in window))throw Error('इस browser में gzip decompression उपलब्ध नहीं।');const stream=new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));return JSON.parse(await new Response(stream).text())}
+function date(v){const m=String(v||'').slice(0,10).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?{year:+m[1],month:+m[2],day:+m[3]}:null}
+function palette(){return {bg:'#111e2d',text:'#b9c8d9',grid:'#26384c',border:'#42546a',up:'#29d19a',down:'#ff7885',accent:'#efbd55',blue:'#7bbaff',purple:'#c79aff'}}
+function makeChart(el,height){const p=palette();el.innerHTML='';const ch=LightweightCharts.createChart(el,{width:Math.max(1,el.clientWidth),height,autoSize:true,layout:{background:{color:p.bg},textColor:p.text},grid:{vertLines:{color:p.grid},horzLines:{color:p.grid}},rightPriceScale:{borderColor:p.border},timeScale:{borderColor:p.border,timeVisible:false},crosshair:{mode:LightweightCharts.CrosshairMode.Normal}});chartObjects.push(ch);return ch}
+function destroy(){chartObjects.forEach(c=>{try{c.remove()}catch(e){}});chartObjects=[]}
+function showMessage(id,msg){$(id).innerHTML='<div class="empty">'+msg+'</div>'}
+function render(){
+ destroy();
+ if(!window.LightweightCharts)throw Error('Free chart library load नहीं हुई। Internet/CDN access जाँचें।');
+ const raw=bySymbol.get(symbol)||[];
+ const rows=raw.filter(r=>date(r.trade_date)).map(r=>({...r,...(indicators.get(symbol+'|'+r.trade_date)||{})}));
+ if(!rows.length)throw Error(symbol+' के लिए dated daily data उपलब्ध नहीं है।');
+ const count=$('chartRange').value==='all'?rows.length:Number($('chartRange').value),first=Math.max(0,rows.length-count),visible=rows.slice(first),p=palette(),charts=[];
+ const closes=rows.filter(r=>num(r.close_price)!==null),candles=rows.filter(r=>[r.open_price,r.high_price,r.low_price,r.close_price].every(v=>num(v)!==null));
+ const price=makeChart($('priceChart'),430);charts.push(price);
+ if($('chartType').value==='line'||!candles.length){
+  if(!closes.length)throw Error('इस Symbol के लिए Close Price उपलब्ध नहीं।');
+  price.addLineSeries({color:p.accent,lineWidth:2,title:'Close'}).setData(closes.map(r=>({time:date(r.trade_date),value:num(r.close_price)})));
+ }else{
+  price.addCandlestickSeries({upColor:p.up,downColor:p.down,borderUpColor:p.up,borderDownColor:p.down,wickUpColor:p.up,wickDownColor:p.down}).setData(candles.map(r=>({time:date(r.trade_date),open:num(r.open_price),high:num(r.high_price),low:num(r.low_price),close:num(r.close_price)})));
+ }
+ function sma(period){const out=[];for(let i=period-1;i<rows.length;i++){const ar=rows.slice(i-period+1,i+1).map(r=>num(r.close_price));if(ar.every(v=>v!==null))out.push({time:date(rows[i].trade_date),value:ar.reduce((a,b)=>a+b,0)/period})}return out}
+ [[20,'sma20',p.accent],[50,'sma50',p.blue],[200,'sma200',p.purple]].forEach(([n,id,color])=>{const s=price.addLineSeries({color,lineWidth:2,title:'SMA '+n,visible:$(id).checked});s.setData(sma(n))});
+ function histogram(id,field){const pts=rows.map(r=>({time:date(r.trade_date),value:num(r[field]),close:num(r.close_price)})).filter(x=>x.value!==null);if(!pts.length){showMessage(id,field+' data उपलब्ध नहीं।');return null}const ch=makeChart($(id),190);ch.addHistogramSeries({priceFormat:{type:'volume'}}).setData(pts.map((x,i)=>({time:x.time,value:x.value,color:i===0||x.close===null||pts[i-1]?.close===null||x.close>=pts[i-1].close?p.up:p.down})));charts.push(ch);return ch}
+ const vol=histogram('volumeChart','volume'),delivery=histogram('deliveryChart','delivery_qty');
+ const rsiPts=rows.map(r=>({time:date(r.trade_date),value:num(r.rsi_14)})).filter(x=>x.value!==null);let rsi=null;if(rsiPts.length){rsi=makeChart($('rsiChart'),190);rsi.addLineSeries({color:p.blue,lineWidth:2,title:'RSI 14'}).setData(rsiPts);charts.push(rsi)}else showMessage('rsiChart','RSI data उपलब्ध नहीं।');
+ const mp=rows.map(r=>({time:date(r.trade_date),v:num(r.macd),s:num(r.macd_signal)}));let macd=null;if(mp.some(x=>x.v!==null||x.s!==null)){macd=makeChart($('macdChart'),190);macd.addLineSeries({color:p.accent,lineWidth:2,title:'MACD'}).setData(mp.filter(x=>x.v!==null).map(x=>({time:x.time,value:x.v})));macd.addLineSeries({color:p.blue,lineWidth:1,title:'Signal'}).setData(mp.filter(x=>x.s!==null).map(x=>({time:x.time,value:x.s})));charts.push(macd)}else showMessage('macdChart','MACD data उपलब्ध नहीं।');
+ const from=Math.max(0,rows.length-count),to=rows.length-1;charts.forEach(c=>{try{c.timeScale().setVisibleLogicalRange({from,to})}catch(e){}});
+ let syncing=false;charts.forEach(src=>src.timeScale().subscribeVisibleLogicalRangeChange(lr=>{if(!lr||syncing)return;syncing=true;charts.forEach(dst=>{if(dst!==src)try{dst.timeScale().setVisibleLogicalRange(lr)}catch(e){}});requestAnimationFrame(()=>syncing=false)}));
+ const last=rows[rows.length-1];$('stats').textContent='As of '+last.trade_date+'  ·  Close ₹'+fmt(last.close_price)+'  ·  Delivery Qty '+fmt(last.delivery_qty,0)+'  ·  Delivery % '+fmt(last.delivery_pct)+'  ·  RSI '+fmt(last.rsi_14)+'  ·  Showing '+visible.length+' sessions';
+ $('chartInfo').textContent='Free Lightweight Charts 4.2.0 · '+(candles.length?'Candlestick OHLC available':'OHLC unavailable; Line view used')+' · Price, Volume, Delivery, RSI and MACD share synchronized trading-date navigation.';
+}
+async function load(){const b=$('loadBtn');b.disabled=true;$('status').textContent='Verified snapshot लोड हो रहा है…';try{const man=await json(REPO+'latest/manifest.json');if(man.status!=='validated'||man.validation?.complete!==true)throw Error('Latest manifest validated/complete नहीं है।');const ds=man.datasets||{};if(!ds.daily_market_data||!ds.technical_indicators)throw Error('Manifest में आवश्यक datasets नहीं हैं।');const [da,ti]=await Promise.all([gzipJSON(REPO+ds.daily_market_data),gzipJSON(REPO+ds.technical_indicators)]);allDaily=rowsOf(da);indicators=new Map(rowsOf(ti).map(x=>[x.symbol+'|'+x.trade_date,x]));bySymbol=new Map();for(const r of allDaily){if(!r.symbol||!r.trade_date)continue;if(!bySymbol.has(r.symbol))bySymbol.set(r.symbol,[]);bySymbol.get(r.symbol).push(r)}for(const a of bySymbol.values())a.sort((x,y)=>String(x.trade_date).localeCompare(String(y.trade_date)));if(!bySymbol.has(symbol))throw Error('Symbol '+symbol+' इस verified snapshot में नहीं मिला।');render();$('status').textContent='● Verified · '+(man.latest_data_date||'');$('status').style.color='var(--green)'}catch(e){destroy();$('status').textContent='Load failed';$('status').style.color='var(--red)';$('chartInfo').textContent=e.message;console.error(e)}finally{b.disabled=false}}
+$('symbolTitle').textContent=symbol||'Symbol missing';$('backBtn').onclick=()=>history.length>1?history.back():location.assign('early-movement.html');$('loadBtn').onclick=load;
+$('chartType').onchange=()=>{if(bySymbol.size)try{render()}catch(e){$('chartInfo').textContent=e.message}};
+$('chartRange').onchange=()=>{if(bySymbol.size)try{render()}catch(e){$('chartInfo').textContent=e.message}};
+['sma20','sma50','sma200'].forEach(id=>$(id).onchange=()=>{if(bySymbol.size)try{render()}catch(e){$('chartInfo').textContent=e.message}});
+if(!symbol){$('chartInfo').textContent='Scanner से किसी Stock Name पर क्लिक करके यह पेज खोलें।'}else load();
+</script></body></html>
