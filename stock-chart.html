@@ -39,6 +39,8 @@ const REPO='https://raw.githubusercontent.com/Manraj2023/nse-stock-analyzer-data
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 const symbol=(params.get('symbol')||'').trim().toUpperCase();
+const btBuy=params.get('buy')||'',btSell=params.get('sell')||'',btEntry=numSafe(params.get('entry')),btExit=numSafe(params.get('exit')),btRet=numSafe(params.get('ret'));
+function numSafe(v){return v===null||v===''?null:Number.isFinite(Number(v))?Number(v):null}
 let allDaily=[],indicators=new Map(),bySymbol=new Map(),chartObjects=[];
 const num=v=>v===null||v===undefined||v===''||!Number.isFinite(Number(v))?null:Number(v);
 const fmt=(v,d=2)=>v===null||v===undefined?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigits:d});
@@ -59,11 +61,22 @@ function render(){
  const count=$('chartRange').value==='all'?rows.length:Number($('chartRange').value),first=Math.max(0,rows.length-count),visible=rows.slice(first),p=palette(),charts=[];
  const closes=rows.filter(r=>num(r.close_price)!==null),candles=rows.filter(r=>[r.open_price,r.high_price,r.low_price,r.close_price].every(v=>num(v)!==null));
  const price=makeChart($('priceChart'),430);charts.push(price);
+ let mainSeries;
  if($('chartType').value==='line'||!candles.length){
   if(!closes.length)throw Error('इस Symbol के लिए Close Price उपलब्ध नहीं।');
-  price.addLineSeries({color:p.accent,lineWidth:2,title:'Close'}).setData(closes.map(r=>({time:date(r.trade_date),value:num(r.close_price)})));
+  mainSeries=price.addLineSeries({color:p.accent,lineWidth:2,title:'Close'});mainSeries.setData(closes.map(r=>({time:date(r.trade_date),value:num(r.close_price)})));
  }else{
-  price.addCandlestickSeries({upColor:p.up,downColor:p.down,borderUpColor:p.up,borderDownColor:p.down,wickUpColor:p.up,wickDownColor:p.down}).setData(candles.map(r=>({time:date(r.trade_date),open:num(r.open_price),high:num(r.high_price),low:num(r.low_price),close:num(r.close_price)})));
+  mainSeries=price.addCandlestickSeries({upColor:p.up,downColor:p.down,borderUpColor:p.up,borderDownColor:p.down,wickUpColor:p.up,wickDownColor:p.down});mainSeries.setData(candles.map(r=>({time:date(r.trade_date),open:num(r.open_price),high:num(r.high_price),low:num(r.low_price),close:num(r.close_price)})));
+ }
+ // Backtest trade markers: entry is plotted on the actual next-session Open candle; exit on the selected holding-period Close candle.
+ const markerList=[];
+ const asBusinessDay=v=>{const m=String(v||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);return m?{year:Number(m[1]),month:Number(m[2]),day:Number(m[3])}:null};
+ if(btBuy&&btSell&&mainSeries){
+  const buyRow=rows.find(r=>String(r.trade_date)===btBuy),sellRow=rows.find(r=>String(r.trade_date)===btSell);
+  if(buyRow)markerList.push({time:asBusinessDay(btBuy),position:'belowBar',color:'#29d19a',shape:'arrowUp',text:'BUY ₹'+fmt(btEntry??num(buyRow.open_price))});
+  if(sellRow)markerList.push({time:asBusinessDay(btSell),position:'aboveBar',color:'#ff7885',shape:'arrowDown',text:'SELL ₹'+fmt(btExit??num(sellRow.close_price))});
+  if(markerList.length)mainSeries.setMarkers(markerList);
+  $('chartInfo').textContent='Backtest trade · BUY '+btBuy+' @ ₹'+fmt(btEntry)+' → SELL '+btSell+' @ ₹'+fmt(btExit)+' · Return '+fmt(btRet)+'% (costs excluded). चार्ट पर हरे BUY और लाल SELL markers उसी entry/exit candle पर हैं।';
  }
  function sma(period){const out=[];for(let i=period-1;i<rows.length;i++){const ar=rows.slice(i-period+1,i+1).map(r=>num(r.close_price));if(ar.every(v=>v!==null))out.push({time:date(rows[i].trade_date),value:ar.reduce((a,b)=>a+b,0)/period})}return out}
  [[20,'sma20',p.accent],[50,'sma50',p.blue],[200,'sma200',p.purple]].forEach(([n,id,color])=>{const s=price.addLineSeries({color,lineWidth:2,title:'SMA '+n,visible:$(id).checked});s.setData(sma(n))});
@@ -76,7 +89,7 @@ function render(){
  const vol=histogram('volumeChart','volume');
  const rsiPts=rows.map(r=>({time:date(r.trade_date),value:num(r.rsi_14)})).filter(x=>x.value!==null);let rsi=null;if(rsiPts.length){rsi=makeChart($('rsiChart'),190);rsi.addLineSeries({color:p.blue,lineWidth:2,title:'RSI 14'}).setData(rsiPts);charts.push(rsi);rsi._syncSeries=rsi.addLineSeries({color:'rgba(0,0,0,0)',lineVisible:false,pointMarkersVisible:false});rsi._syncSeries.setData(rows.map(r=>({time:date(r.trade_date),value:num(r.rsi_14)??0})));}else showMessage('rsiChart','RSI data उपलब्ध नहीं।');
  const mp=rows.map(r=>({time:date(r.trade_date),v:num(r.macd),s:num(r.macd_signal)}));let macd=null;if(mp.some(x=>x.v!==null||x.s!==null)){macd=makeChart($('macdChart'),190);macd.addLineSeries({color:p.accent,lineWidth:2,title:'MACD'}).setData(mp.filter(x=>x.v!==null).map(x=>({time:x.time,value:x.v})));macd.addLineSeries({color:p.blue,lineWidth:1,title:'Signal'}).setData(mp.filter(x=>x.s!==null).map(x=>({time:x.time,value:x.s})));charts.push(macd);macd._syncSeries=macd.addLineSeries({color:'rgba(0,0,0,0)',lineVisible:false,pointMarkersVisible:false});macd._syncSeries.setData(rows.map(r=>({time:date(r.trade_date),value:num(r.macd)??0})));}else showMessage('macdChart','MACD data उपलब्ध नहीं।');
- const from=Math.max(0,rows.length-count),to=rows.length-1;const fromDate=date(rows[from].trade_date),toDate=date(rows[to].trade_date);charts.forEach(ch=>{try{ch.timeScale().setVisibleRange({from:fromDate,to:toDate})}catch(e){}});
+ let from=Math.max(0,rows.length-count);if(btBuy||btSell){const ix=[btBuy,btSell].map(d=>rows.findIndex(r=>String(r.trade_date)===d)).filter(i=>i>=0);if(ix.length)from=Math.min(from,Math.max(0,Math.min(...ix)-3))}const to=rows.length-1;const fromDate=date(rows[from].trade_date),toDate=date(rows[to].trade_date);charts.forEach(ch=>{try{ch.timeScale().setVisibleRange({from:fromDate,to:toDate})}catch(e){}});
  let syncing=false;charts.forEach(src=>src.timeScale().subscribeVisibleLogicalRangeChange(range=>{if(!range||syncing)return;syncing=true;charts.forEach(dst=>{if(dst!==src)try{dst.timeScale().setVisibleLogicalRange(range)}catch(e){}});requestAnimationFrame(()=>syncing=false)}));
  // Synchronize crosshair position across all analysis panels as well as date ranges.
  charts.forEach(src=>src.subscribeCrosshairMove(param=>{if(!param||!param.time){charts.forEach(dst=>{if(dst!==src&&dst.clearCrosshairPosition)dst.clearCrosshairPosition()});return}charts.forEach(dst=>{if(dst!==src&&dst.setCrosshairPosition){const series=dst._syncSeries;if(series){const val=param.seriesData?.values?.().next?.().value?.value;if(Number.isFinite(val))dst.setCrosshairPosition(val,param.time,series)}}})}));
