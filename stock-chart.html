@@ -26,7 +26,7 @@ button,select{background:#0a1725;color:var(--txt);border:1px solid var(--line);b
 </div>
 <div class="twocol">
 <div class="card chartcard"><b>Trading Volume</b><div id="volumeChart" class="smallchart"></div></div>
-<div class="card chartcard"><b>Delivery Quantity</b><div id="deliveryChart" class="smallchart"></div></div>
+
 <div class="card chartcard"><b>RSI 14</b><div id="rsiChart" class="smallchart"></div></div>
 <div class="card chartcard"><b>MACD</b><div id="macdChart" class="smallchart"></div></div>
 </div>
@@ -46,7 +46,7 @@ async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)th
 async function gzipJSON(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status+' · '+url);const buf=await r.arrayBuffer();if(!('DecompressionStream'in window))throw Error('इस browser में gzip decompression उपलब्ध नहीं।');const stream=new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));return JSON.parse(await new Response(stream).text())}
 function date(v){const m=String(v||'').slice(0,10).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?{year:+m[1],month:+m[2],day:+m[3]}:null}
 function palette(){return {bg:'#111e2d',text:'#b9c8d9',grid:'#26384c',border:'#42546a',up:'#29d19a',down:'#ff7885',accent:'#efbd55',blue:'#7bbaff',purple:'#c79aff'}}
-function makeChart(el,height){const p=palette();el.innerHTML='';const ch=LightweightCharts.createChart(el,{width:Math.max(1,el.clientWidth),height,autoSize:true,layout:{background:{color:p.bg},textColor:p.text},grid:{vertLines:{color:p.grid},horzLines:{color:p.grid}},rightPriceScale:{borderColor:p.border},timeScale:{borderColor:p.border,timeVisible:false},crosshair:{mode:LightweightCharts.CrosshairMode.Normal}});chartObjects.push(ch);return ch}
+function makeChart(el,height){const p=palette();el.innerHTML='';const ch=LightweightCharts.createChart(el,{width:Math.max(1,el.clientWidth),height,autoSize:true,layout:{background:{color:p.bg},textColor:p.text},grid:{vertLines:{color:p.grid},horzLines:{color:p.grid}},rightPriceScale:{borderColor:p.border},timeScale:{borderColor:p.border,timeVisible:false,rightOffset:6,barSpacing:9,minBarSpacing:2,handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{axisPressedMouseMove:true,mouseWheel:true,pinch:true}},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{axisPressedMouseMove:true,mouseWheel:true,pinch:true},crosshair:{mode:LightweightCharts.CrosshairMode.Normal}});chartObjects.push(ch);return ch}
 function destroy(){chartObjects.forEach(c=>{try{c.remove()}catch(e){}});chartObjects=[]}
 function showMessage(id,msg){$(id).innerHTML='<div class="empty">'+msg+'</div>'}
 function render(){
@@ -66,14 +66,20 @@ function render(){
  }
  function sma(period){const out=[];for(let i=period-1;i<rows.length;i++){const ar=rows.slice(i-period+1,i+1).map(r=>num(r.close_price));if(ar.every(v=>v!==null))out.push({time:date(rows[i].trade_date),value:ar.reduce((a,b)=>a+b,0)/period})}return out}
  [[20,'sma20',p.accent],[50,'sma50',p.blue],[200,'sma200',p.purple]].forEach(([n,id,color])=>{const s=price.addLineSeries({color,lineWidth:2,title:'SMA '+n,visible:$(id).checked});s.setData(sma(n))});
+ const deliveryPoints=rows.map(r=>({time:date(r.trade_date),value:num(r.delivery_qty),close:num(r.close_price)})).filter(x=>x.value!==null);
+ if(deliveryPoints.length){
+  const ds=price.addHistogramSeries({priceScaleId:'delivery',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false,base:0});
+  ds.setData(deliveryPoints.map((x,i)=>({time:x.time,value:x.value,color:i===0||x.close===null||deliveryPoints[i-1]?.close===null||x.close>=deliveryPoints[i-1].close?p.up:p.down})));
+  price.priceScale('delivery').applyOptions({scaleMargins:{top:0.78,bottom:0},visible:false});
+ }
  function histogram(id,field){const pts=rows.map(r=>({time:date(r.trade_date),value:num(r[field]),close:num(r.close_price)})).filter(x=>x.value!==null);if(!pts.length){showMessage(id,field+' data उपलब्ध नहीं।');return null}const ch=makeChart($(id),190);ch.addHistogramSeries({priceFormat:{type:'volume'}}).setData(pts.map((x,i)=>({time:x.time,value:x.value,color:i===0||x.close===null||pts[i-1]?.close===null||x.close>=pts[i-1].close?p.up:p.down})));charts.push(ch);return ch}
- const vol=histogram('volumeChart','volume'),delivery=histogram('deliveryChart','delivery_qty');
+ const vol=histogram('volumeChart','volume');
  const rsiPts=rows.map(r=>({time:date(r.trade_date),value:num(r.rsi_14)})).filter(x=>x.value!==null);let rsi=null;if(rsiPts.length){rsi=makeChart($('rsiChart'),190);rsi.addLineSeries({color:p.blue,lineWidth:2,title:'RSI 14'}).setData(rsiPts);charts.push(rsi)}else showMessage('rsiChart','RSI data उपलब्ध नहीं।');
  const mp=rows.map(r=>({time:date(r.trade_date),v:num(r.macd),s:num(r.macd_signal)}));let macd=null;if(mp.some(x=>x.v!==null||x.s!==null)){macd=makeChart($('macdChart'),190);macd.addLineSeries({color:p.accent,lineWidth:2,title:'MACD'}).setData(mp.filter(x=>x.v!==null).map(x=>({time:x.time,value:x.v})));macd.addLineSeries({color:p.blue,lineWidth:1,title:'Signal'}).setData(mp.filter(x=>x.s!==null).map(x=>({time:x.time,value:x.s})));charts.push(macd)}else showMessage('macdChart','MACD data उपलब्ध नहीं।');
- const from=Math.max(0,rows.length-count),to=rows.length-1;charts.forEach(c=>{try{c.timeScale().setVisibleLogicalRange({from,to})}catch(e){}});
- let syncing=false;charts.forEach(src=>src.timeScale().subscribeVisibleLogicalRangeChange(lr=>{if(!lr||syncing)return;syncing=true;charts.forEach(dst=>{if(dst!==src)try{dst.timeScale().setVisibleLogicalRange(lr)}catch(e){}});requestAnimationFrame(()=>syncing=false)}));
+ const from=Math.max(0,rows.length-count),to=rows.length-1;const fromDate=date(rows[from].trade_date),toDate=date(rows[to].trade_date);charts.forEach(ch=>{try{ch.timeScale().setVisibleRange({from:fromDate,to:toDate})}catch(e){}});
+ let syncing=false;charts.forEach(src=>src.timeScale().subscribeVisibleTimeRangeChange(range=>{if(!range||syncing)return;syncing=true;charts.forEach(dst=>{if(dst!==src)try{dst.timeScale().setVisibleRange(range)}catch(e){}});requestAnimationFrame(()=>syncing=false)}));
  const last=rows[rows.length-1];$('stats').textContent='As of '+last.trade_date+'  ·  Close ₹'+fmt(last.close_price)+'  ·  Delivery Qty '+fmt(last.delivery_qty,0)+'  ·  Delivery % '+fmt(last.delivery_pct)+'  ·  RSI '+fmt(last.rsi_14)+'  ·  Showing '+visible.length+' sessions';
- $('chartInfo').textContent='Free Lightweight Charts 4.2.0 · '+(candles.length?'Candlestick OHLC available':'OHLC unavailable; Line view used')+' · Price, Volume, Delivery, RSI and MACD share synchronized trading-date navigation.';
+ $('chartInfo').textContent='Free Lightweight Charts 4.2.0 · '+(candles.length?'Candlestick OHLC available':'OHLC unavailable; Line view used')+' · Delivery bars share the exact same chart and time axis as price candles; drag/scroll/zoom moves them together. Volume, RSI and MACD follow the same visible date range.';
 }
 async function load(){const b=$('loadBtn');b.disabled=true;$('status').textContent='Verified snapshot लोड हो रहा है…';try{const man=await json(REPO+'latest/manifest.json');if(man.status!=='validated'||man.validation?.complete!==true)throw Error('Latest manifest validated/complete नहीं है।');const ds=man.datasets||{};if(!ds.daily_market_data||!ds.technical_indicators)throw Error('Manifest में आवश्यक datasets नहीं हैं।');const [da,ti]=await Promise.all([gzipJSON(REPO+ds.daily_market_data),gzipJSON(REPO+ds.technical_indicators)]);allDaily=rowsOf(da);indicators=new Map(rowsOf(ti).map(x=>[x.symbol+'|'+x.trade_date,x]));bySymbol=new Map();for(const r of allDaily){if(!r.symbol||!r.trade_date)continue;if(!bySymbol.has(r.symbol))bySymbol.set(r.symbol,[]);bySymbol.get(r.symbol).push(r)}for(const a of bySymbol.values())a.sort((x,y)=>String(x.trade_date).localeCompare(String(y.trade_date)));if(!bySymbol.has(symbol))throw Error('Symbol '+symbol+' इस verified snapshot में नहीं मिला।');render();$('status').textContent='● Verified · '+(man.latest_data_date||'');$('status').style.color='var(--green)'}catch(e){destroy();$('status').textContent='Load failed';$('status').style.color='var(--red)';$('chartInfo').textContent=e.message;console.error(e)}finally{b.disabled=false}}
 $('symbolTitle').textContent=symbol||'Symbol missing';$('backBtn').onclick=()=>history.length>1?history.back():location.assign('early-movement.html');$('loadBtn').onclick=load;
